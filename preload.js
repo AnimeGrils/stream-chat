@@ -41,11 +41,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   deleteYoutubeMessage: (params) => ipcRenderer.invoke('yt:delete', params),
   debugYoutube: () => ipcRenderer.invoke('yt:debug'),
 
-  // Timeout a YouTube user (channelId, durationSeconds)
-  timeoutYoutubeUser: (channelId, duration) => ipcRenderer.invoke('yt:timeout', { channelId, duration }),
+  // Timeout a YouTube user (channelId, durationSeconds, originating message id)
+  timeoutYoutubeUser: (channelId, duration, msgId) => ipcRenderer.invoke('yt:timeout', { channelId, duration, msgId }),
 
-  // Ban a YouTube user by channelId
-  banYoutubeUser: (channelId) => ipcRenderer.invoke('yt:ban', channelId),
+  // Ban a YouTube user by channelId (plus the originating message id, to pin the exact message)
+  banYoutubeUser: (channelId, msgId) => ipcRenderer.invoke('yt:ban', { channelId, msgId }),
 
   // Get the current YouTube channel name (logged-in user)
   getYoutubeChannelName: () => ipcRenderer.invoke('yt:getChannelName'),

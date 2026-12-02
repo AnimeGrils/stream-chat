@@ -2631,8 +2631,8 @@ function buildModActions(msg, isDel){
     const msgTextEsc=esc(msg.text||'');
     return `<div class="msg-actions">
       <button class="mod-btn del" onclick="handleDelete('${esc(msg.id)}','youtube',this,'${aid}','${msgTextEsc}')">delete</button>
-      <button class="mod-btn to" onclick="openYtTimeoutModal('${aid}','${aname}')">timeout</button>
-      <button class="mod-btn ban" onclick="openYtBanModal('${aid}','${aname}')">ban</button>
+      <button class="mod-btn to" onclick="openYtTimeoutModal('${aid}','${aname}','${esc(msg.id)}')">timeout</button>
+      <button class="mod-btn ban" onclick="openYtBanModal('${aid}','${aname}','${esc(msg.id)}')">ban</button>
     </div>`;
   }
   const isTO=!!timedOutUsers[ulow]&&timedOutUsers[ulow].until>Date.now();
@@ -2841,14 +2841,14 @@ async function modalConfirm(){
     if(modalAction.type==='yt-timeout'){
       const raw=el('toInput')?.value||'';
       const dur=Math.max(1,Math.min(86400,parseDuration(raw)||window._toSnaps[window._toSnapIdx||4]||300));
-      await ytBanUser(modalAction.channelId, dur);
+      await ytBanUser(modalAction.channelId, dur, modalAction.msgId);
       flashSuccess('Timed out '+modalAction.username+' for '+formatDuration(dur));
       if(modalAction.channelId){if(!sessionActions[modalAction.channelId])sessionActions[modalAction.channelId]={timeouts:0,bans:0};sessionActions[modalAction.channelId].timeouts++;}
       messages.filter(m=>m.platform==='youtube'&&m.author===modalAction.username).forEach(m=>syncDelete(m.id));
       closeModal(); return;
     }
     if(modalAction.type==='yt-ban'){
-      await ytBanUser(modalAction.channelId, 0);
+      await ytBanUser(modalAction.channelId, 0, modalAction.msgId);
       flashSuccess('Banned '+modalAction.username+' from YouTube chat');
       if(modalAction.channelId){if(!sessionActions[modalAction.channelId])sessionActions[modalAction.channelId]={timeouts:0,bans:0};sessionActions[modalAction.channelId].bans++;}
       messages.filter(m=>m.platform==='youtube'&&m.author===modalAction.username).forEach(m=>syncDelete(m.id));
@@ -3132,8 +3132,8 @@ function renderYoutubeProfile(msg) {
       <div class="pp-section-title">Moderation</div>
       <div class="pp-mod-actions">
         <div class="pp-mod-row">
-          <button class="pp-mod-btn to" onclick="openYtTimeoutModal('${esc(channelId)}','${esc(msg.author)}')">Timeout</button>
-          <button class="pp-mod-btn ban" onclick="openYtBanModal('${esc(channelId)}','${esc(msg.author)}')">Ban</button>
+          <button class="pp-mod-btn to" onclick="openYtTimeoutModal('${esc(channelId)}','${esc(msg.author)}','${esc(msg.id)}')">Timeout</button>
+          <button class="pp-mod-btn ban" onclick="openYtBanModal('${esc(channelId)}','${esc(msg.author)}','${esc(msg.id)}')">Ban</button>
         </div>
 
       </div>
@@ -3257,9 +3257,9 @@ function refreshModButtons(username){
 }
 
 // ═══════ YOUTUBE MOD ACTIONS ═══════
-function openYtTimeoutModal(channelId, username){
+function openYtTimeoutModal(channelId, username, msgId){
   if(!ytToken){flashErr('Log in with Google first.');return;}
-  modalAction={type:'yt-timeout',channelId,username};
+  modalAction={type:'yt-timeout',channelId,username,msgId};
   el('modalTitle').textContent='Timeout '+username;
   el('modalSub').textContent='Temporarily ban this user from YouTube chat (max 24h).';
   const snaps=[10,60,300,600,1800,86400];
@@ -3281,9 +3281,9 @@ function openYtTimeoutModal(channelId, username){
   window._toSnaps=snaps; window._toSnapIdx=2;
 }
 
-function openYtBanModal(channelId, username){
+function openYtBanModal(channelId, username, msgId){
   if(!ytToken){flashErr('Log in with Google first.');return;}
-  modalAction={type:'yt-ban',channelId,username};
+  modalAction={type:'yt-ban',channelId,username,msgId};
   el('modalTitle').textContent='Ban '+username;
   el('modalSub').textContent='Permanently ban this user from YouTube chat.';
   el('modalBody').innerHTML='';
@@ -3292,13 +3292,13 @@ function openYtBanModal(channelId, username){
   el('modalOverlay').classList.add('open');
 }
 
-async function ytBanUser(channelId, durationSeconds){
+async function ytBanUser(channelId, durationSeconds, msgId){
   if(!window.electronAPI) throw new Error('YouTube mod actions require the desktop app.');
   if(durationSeconds){
-    const result = await window.electronAPI.timeoutYoutubeUser(channelId, durationSeconds);
+    const result = await window.electronAPI.timeoutYoutubeUser(channelId, durationSeconds, msgId);
     if(!result.ok) throw new Error(result.error||'Timeout failed');
   } else {
-    const result = await window.electronAPI.banYoutubeUser(channelId);
+    const result = await window.electronAPI.banYoutubeUser(channelId, msgId);
     if(!result.ok) throw new Error(result.error||'Ban failed');
   }
 }

@@ -589,10 +589,11 @@ ipcMain.handle('yt:delete', (_, params) => ytDeleteImpl(params));
 
 // Perform a moderation action (timeout / ban) on a user via the InnerTube API, using
 // any of their visible messages as the entry point for the context menu.
-async function ytModAction(channelId, actionLabel, timeoutSeconds) {
+async function ytModAction(channelId, actionLabel, timeoutSeconds, msgId) {
   if (!ytWin || ytWin.isDestroyed()) return { ok: false, error: 'YouTube not connected' };
   try {
-    const safeId = channelId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const safeId = (channelId || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const safeMsgId = (msgId || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     const actionPatterns = {
       timeout: '/timeout|bloquer temporairement/i',
       ban: '/hide user|masquer l.utilisateur/i',
@@ -600,10 +601,19 @@ async function ytModAction(channelId, actionLabel, timeoutSeconds) {
     const actionRe = actionPatterns[actionLabel.toLowerCase()];
     if (!actionRe) return { ok: false, error: 'Unknown mod action: ' + actionLabel };
 
+    // Prefer the exact message the user actually clicked (matched by the stable
+    // data-sc-id our own observer stamped on it — see ytDeleteImpl). Only fall back
+    // to "most recent message from this author-id" if that element has since scrolled
+    // out of the DOM, since author-id matching alone can't tell messages from the same
+    // moment apart and, if the chat moved on, would grab whoever is now newest instead
+    // of the user actually targeted.
     const findEl =
-      '  var msgs = document.querySelectorAll("yt-live-chat-text-message-renderer");' +
-      '  for (var i = msgs.length - 1; i >= 0; i--) {' +
-      '    if ((msgs[i].getAttribute("author-id")||msgs[i].getAttribute("data-author-id")||"") === "' + safeId + '") { el = msgs[i]; break; }' +
+      '  el = document.querySelector("[data-sc-id=\\"' + safeMsgId + '\\"]");' +
+      '  if (!el) {' +
+      '    var msgs = document.querySelectorAll("yt-live-chat-text-message-renderer");' +
+      '    for (var i = msgs.length - 1; i >= 0; i--) {' +
+      '      if ((msgs[i].getAttribute("author-id")||msgs[i].getAttribute("data-author-id")||"") === "' + safeId + '") { el = msgs[i]; break; }' +
+      '    }' +
       '  }';
 
     const result = await ytExec(ytModerateScript(findEl, actionRe, 'User not found in current chat — they must have a visible message', timeoutSeconds));
@@ -615,13 +625,13 @@ async function ytModAction(channelId, actionLabel, timeoutSeconds) {
   }
 }
 
-ipcMain.handle('yt:timeout', async (_, { channelId, duration }) => {
+ipcMain.handle('yt:timeout', async (_, { channelId, duration, msgId }) => {
   // Duration snaps to the closest of YouTube's native intervals: 10s/1m/5m/10m/30m/24h
-  return ytModAction(channelId, 'timeout', duration);
+  return ytModAction(channelId, 'timeout', duration, msgId);
 });
 
-ipcMain.handle('yt:ban', async (_, channelId) => {
-  return ytModAction(channelId, 'ban');
+ipcMain.handle('yt:ban', async (_, { channelId, msgId }) => {
+  return ytModAction(channelId, 'ban', undefined, msgId);
 });
 
 ipcMain.handle('yt:getEmotes', async () => {
