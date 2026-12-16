@@ -113,8 +113,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 .msg-system{opacity:.85}.msg-system .msg-body{color:var(--muted);font-style:italic;font-size:11.5px}
 .msg-text{color:rgba(232,232,240,.82)}
 .emote{height:calc(var(--chat-font-size, 13px) * 1.85);width:auto;vertical-align:middle;margin:0 1px}
-.msg-actions{flex-shrink:0;opacity:0;transition:opacity .1s;display:flex;gap:4px}
-.msg:hover .msg-actions{opacity:1}
 .msg.msg-deleted{opacity:.45}
 .msg.msg-deleted .msg-text{text-decoration:line-through}
 .del-label{font-size:11px;margin-left:2px}
@@ -144,20 +142,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 .ctx-item.danger{color:var(--del)}
 .ctx-sep{height:1px;background:var(--border);margin:3px 0}
 .ctx-preview{padding:5px 14px 8px;font-size:11px;color:var(--muted);font-family:var(--mono);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.del-btn{background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.28);color:var(--del);font-size:10px;font-weight:600;padding:3px 8px;border-radius:4px;cursor:pointer;font-family:var(--font);transition:all .12s}
-.del-btn:hover{background:rgba(255,107,107,.28)}
-.del-btn:disabled{background:transparent;border-color:transparent;color:var(--muted);cursor:default;font-style:italic}
-.del-btn.pending{color:var(--amber);border-color:rgba(255,170,68,.3);background:rgba(255,170,68,.1);cursor:wait}
-/* ── MOD ACTIONS ── */
-.mod-btn{font-size:10px;font-weight:600;padding:3px 7px;border-radius:4px;cursor:pointer;font-family:var(--font);transition:all .12s;border:1px solid}
-.mod-btn.del{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.28);color:var(--del)}.mod-btn.del:hover{background:rgba(255,107,107,.28)}
-.mod-btn.del:disabled{background:transparent;border-color:transparent;color:var(--muted);cursor:default;font-style:italic}
-.mod-btn.del.pending{color:var(--amber);border-color:rgba(255,170,68,.3);background:rgba(255,170,68,.1);cursor:wait}
-.mod-btn.to{background:rgba(255,170,68,.1);border-color:rgba(255,170,68,.3);color:var(--amber)}.mod-btn.to:hover{background:rgba(255,170,68,.22)}
-.mod-btn.ban{background:rgba(255,68,68,.1);border-color:rgba(255,68,68,.3);color:var(--youtube)}.mod-btn.ban:hover{background:rgba(255,68,68,.22)}
-.mod-btn.warn{background:rgba(145,70,255,.1);border-color:rgba(145,70,255,.3);color:var(--twitch)}.mod-btn.warn:hover{background:rgba(145,70,255,.22)}
-.mod-btn.unban{background:rgba(34,221,136,.1);border-color:rgba(34,221,136,.3);color:var(--green)}.mod-btn.unban:hover{background:rgba(34,221,136,.22)}
-
 /* ── MODAL ── */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:1000;display:none}
 .modal-overlay.open{display:flex}
@@ -2072,7 +2056,6 @@ function parseClearChat(line){
   messages.filter(m=>m.platform==='twitch'&&m.author.toLowerCase()===user).forEach(m=>syncDelete(m.id));
   // Find the display name (mixed case) for button refresh
   const displayName=(messages.find(m=>m.platform==='twitch'&&m.author.toLowerCase()===user)||{}).author||user;
-  if(displayName) setTimeout(()=>refreshModButtons(displayName),0);
   const text=dur>0?`${displayName} was timed out for ${fmtDur(dur)}`:`${displayName} was permanently banned`;
   addMsg({id:'sys_'+Date.now()+'_'+Math.random().toString(36).slice(2),platform:'system',text,ts:Date.now()});
 }
@@ -2623,34 +2606,6 @@ function buildMsg(msg){
   return div;
 }
 
-function buildModActions(msg, isDel){
-  const aid=msg.authorId||'';
-  const aname=esc(msg.author);
-  const ulow=(msg.author||'').toLowerCase();
-  if(msg.platform==='youtube'){
-    const msgTextEsc=esc(msg.text||'');
-    return `<div class="msg-actions">
-      <button class="mod-btn del" onclick="handleDelete('${esc(msg.id)}','youtube',this,'${aid}','${msgTextEsc}')">delete</button>
-      <button class="mod-btn to" onclick="openYtTimeoutModal('${aid}','${aname}','${esc(msg.id)}')">timeout</button>
-      <button class="mod-btn ban" onclick="openYtBanModal('${aid}','${aname}','${esc(msg.id)}')">ban</button>
-    </div>`;
-  }
-  const isTO=!!timedOutUsers[ulow]&&timedOutUsers[ulow].until>Date.now();
-  const isBan=bannedUsers.has(ulow);
-  const toBtn=isTO
-    ? `<button class="mod-btn unban" onclick="untimeoutUser('${aid}','${aname}')">untimeout${toRemaining(ulow)}</button>`
-    : `<button class="mod-btn to" onclick="openTimeoutModal('${aid}','${aname}')">timeout</button>`;
-  const banBtn=isBan
-    ? `<button class="mod-btn unban" onclick="unbanTwitchUser('${aid}','${aname}')">unban</button>`
-    : `<button class="mod-btn ban" onclick="openBanModal('${aid}','${aname}')">ban</button>`;
-  return `<div class="msg-actions">
-    <button class="mod-btn del" onclick="handleDelete('${esc(msg.id)}','twitch',this)">delete</button>
-    <button class="mod-btn warn" onclick="openWarnModal('${aid}','${aname}')">warn</button>
-    ${toBtn}
-    ${banBtn}
-  </div>`;
-}
-
 function toRemaining(ulow){
   const d=timedOutUsers[ulow];
   if(!d) return '';
@@ -2880,9 +2835,7 @@ async function modalConfirm(){
       // Also hide all their messages from streamer view
       messages.filter(m=>m.platform==='twitch'&&m.author===modalAction.username).forEach(m=>syncDelete(m.id));
     }
-    const _refreshName = modalAction.username;
     closeModal();
-    refreshModButtons(_refreshName);
   }catch(e){
     flashErr('Action failed: '+e.message);
     btn.disabled=false;
@@ -3163,7 +3116,6 @@ async function untimeoutUser(userId, username) {
     const ulow=(username||'').toLowerCase();
     delete timedOutUsers[ulow];
     flashSuccess('Removed timeout for '+username);
-    refreshModButtons(username);
   }catch(e){flashErr('Untimeout failed: '+e.message);}
 }
 
@@ -3174,7 +3126,6 @@ async function unbanTwitchUser(userId, username) {
       { method:'DELETE', headers:{'Authorization':`Bearer ${twToken}`,'Client-Id':cfg.twCid} });
     bannedUsers.delete((username||'').toLowerCase());
     flashSuccess('Unbanned '+username);
-    refreshModButtons(username);
   } catch(e) { flashErr('Unban failed: '+e.message); }
 }
 
@@ -3240,21 +3191,6 @@ document.addEventListener('mouseup',e=>{
 
 
 
-// Refresh action buttons for all visible messages from a given username
-function refreshModButtons(username){
-  if(mode!=='mod') return;
-  const area=document.getElementById('chatArea');
-  area.querySelectorAll('.msg').forEach(node=>{
-    const id=node.dataset.id;
-    const msg=msgMap.get(id);
-    if(!msg||msg.author!==username) return;
-    const actions=node.querySelector('.msg-actions');
-    if(!actions) return;
-    const tmp=document.createElement('div');
-    tmp.innerHTML=buildModActions(msg,deletedIds.has(fbKey(msg.id)));
-    actions.replaceWith(tmp.firstElementChild);
-  });
-}
 
 // ═══════ YOUTUBE MOD ACTIONS ═══════
 function openYtTimeoutModal(channelId, username, msgId){
@@ -3882,7 +3818,7 @@ function showCtxMenu(x, y, msg){
   `;
   menu.style.display = 'block';
   const vw = window.innerWidth, vh = window.innerHeight;
-  const mw = 220, mh = 120;
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
   menu.style.left = (x + mw > vw ? vw - mw - 8 : x) + 'px';
   menu.style.top  = (y + mh > vh ? vh - mh - 8 : y) + 'px';
 }

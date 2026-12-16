@@ -95,9 +95,9 @@ No API key or developer account needed.
 
 1. Enter your YouTube channel handle (`@channelname`), channel ID, or a live stream URL in the **YouTube Channel** field
 2. Click **Connect YouTube** at the top of the app
-3. A Chrome window will open in the background — log in to your Google account if prompted (only required once, login persists between sessions)
-4. The YouTube stream must be live for the connection to succeed. If the stream isn't live, the Chrome tab will close automatically.
-5. Use **Show Window** / **Hide Window** to bring the Chrome tab on or offscreen. It must remain open for YouTube chat to function.
+3. A hidden app window will open in the background — log in to your Google account if prompted (only required once, login persists between sessions)
+4. The YouTube stream must be live for the connection to succeed. If the stream isn't live, the window will close automatically.
+5. Use **Show Window** / **Hide Window** to bring that window on or offscreen. It must remain open for YouTube chat to function.
 
 ### Broadcaster Token
 
@@ -277,7 +277,7 @@ See [OBS Overlay setup](#obs-overlay) above. The overlay shows:
 
 ## Building from Source
 
-**Requirements:** Node.js v18+, Google Chrome installed
+**Requirements:** Node.js v18+
 
 ```bash
 git clone https://github.com/AnimeGrils/stream-chat
